@@ -53,13 +53,13 @@ public class SessionsController(SessionService service, SessionMemberService ses
     }
 
     [HttpGet("getSessionMembers/{id:int}")]
-    public ActionResult<IReadOnlyList<MemberDto>> GetSessionMembers(int id)
+    public ActionResult<IReadOnlyList<SessionMemberDto>> GetSessionMembers(int id)
     {
         return Ok(sessionMembers.GetMembers(id));
     }
 
     [HttpPost("addSessionMember/{id:int}")]
-    public ActionResult<IReadOnlyList<MemberDto>> AddSessionMember(int id, SessionMemberRequest request)
+    public ActionResult<IReadOnlyList<SessionMemberDto>> AddSessionMember(int id, SessionMemberRequest request)
     {
         var list = sessionMembers.Add(id, request);
         return CreatedAtAction(nameof(GetSessionMembers), new { id }, list);
@@ -70,5 +70,11 @@ public class SessionsController(SessionService service, SessionMemberService ses
     {
         sessionMembers.Delete(id, memberId);
         return NoContent();
+    }
+
+    [HttpPut("updateAttendance/{id:int}/{memberId:int}")]
+    public ActionResult<IReadOnlyList<SessionMemberDto>> UpdateAttendance(int id, int memberId, AttendanceRequest request)
+    {
+        return Ok(sessionMembers.UpdateAttendance(id, memberId, request));
     }
 }

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using StudioManagement.DTOs;
 using StudioManagement.Models;
 using StudioManagement.Repositories;
@@ -7,14 +8,28 @@ namespace StudioManagement.Services;
 // Oturuma üye ekler, katılımcıları listeler ve yanlış kaydı kaldırır.
 public class SessionMemberService(IStudioRepository repository, SessionService sessions, MemberService members)
 {
-    public IReadOnlyList<MemberDto> GetMembers(int sessionId)
+    public IReadOnlyList<SessionMemberDto> GetMembers(int sessionId)
     {
         sessions.GetById(sessionId);
-        var ids = repository.GetSessionMembers(sessionId).Select(x => x.MemberId).ToHashSet();
-        return members.GetMembers().Where(x => ids.Contains(x.Id)).ToArray();
+        var names = members.GetMembers().ToDictionary(x => x.Id, x => x.Name);
+        return repository.GetSessionMembers(sessionId)
+            .Select(x => new SessionMemberDto(x.MemberId, names.GetValueOrDefault(x.MemberId, ""), x.Attended)).ToArray();
     }
 
-    public IReadOnlyList<MemberDto> Add(int sessionId, SessionMemberRequest request)
+    // Yoklama: vücut haritası yalnızca "geldi" işaretli kayıtları sayar.
+    public IReadOnlyList<SessionMemberDto> UpdateAttendance(int sessionId, int memberId, AttendanceRequest request)
+    {
+        var session = sessions.GetById(sessionId);
+        if (request.Attended is null) throw new ValidationException("Yoklama bilgisi zorunludur.");
+        if (!repository.GetSessionMembers(sessionId).Any(x => x.MemberId == memberId))
+            throw new KeyNotFoundException("Bu üye oturuma kayıtlı değil.");
+        if (request.Attended.Value && !sessions.HasStarted(session))
+            throw new ConflictException("Başlamamış oturum için yoklama alınamaz.");
+        repository.UpdateAttendance(new SessionMember(sessionId, memberId, request.Attended.Value));
+        return GetMembers(sessionId);
+    }
+
+    public IReadOnlyList<SessionMemberDto> Add(int sessionId, SessionMemberRequest request)
     {
         sessions.GetById(sessionId);
         members.GetRequiredMember(request.MemberId);

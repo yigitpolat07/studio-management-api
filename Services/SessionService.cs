@@ -32,6 +32,19 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
         return new WeeklySessionsDto(week.Start, week.End, ToDtos(repository.GetSessionsBetween(week.Start, week.End)));
     }
 
+    public IReadOnlyList<SessionDto> GetBetween(DateOnly start, DateOnly end) =>
+        ToDtos(repository.GetSessionsBetween(start, end));
+
+    // Üyenin yoklamada "geldi" işaretlenen oturumları, en yenisi üstte.
+    public IReadOnlyList<SessionDto> GetAttended(int memberId, DateOnly start, DateOnly end) =>
+        ToDtos(repository.GetAttendedSessions(memberId, start, end));
+
+    public bool HasStarted(SessionDto session)
+    {
+        var time = TimeOnly.ParseExact(session.Time, "HH.mm", CultureInfo.InvariantCulture);
+        return session.Date.ToDateTime(time) <= clock.Now;
+    }
+
     public SessionDto GetById(int id) => ToDto(repository.GetSession(id)
         ?? throw new KeyNotFoundException("Oturum bulunamadı."));
 

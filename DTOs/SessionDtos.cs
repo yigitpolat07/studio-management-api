@@ -21,6 +21,17 @@ public record SessionDto(
     int TrainerId,
     string Trainer);
 
+public record WeeklySessionsDto(
+    DateOnly WeekStart,
+    DateOnly WeekEnd,
+    IReadOnlyList<SessionDto> Sessions);
+
+public class SessionMemberRequest
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Geçerli bir üye seçin.")]
+    public int MemberId { get; set; }
+}
+
 public class SessionRequest
 {
     [Required(ErrorMessage = "Tarih zorunludur (yyyy-MM-dd).")]

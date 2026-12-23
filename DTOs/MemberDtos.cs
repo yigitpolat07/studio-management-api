@@ -20,7 +20,17 @@ public record MembershipDueDto(
     decimal Amount,
     bool IsPaid,
     bool IsRecorded,
+    DateOnly? PaidDate,
     string Currency);
+
+// Aidat Takibi ve Raporlar tablolarının bir satırı.
+public record DueListDto(
+    int MemberId,
+    string MemberName,
+    string Period,
+    decimal Amount,
+    bool IsPaid,
+    DateOnly? PaidDate);
 
 public class MemberRequest
 {
@@ -50,4 +60,12 @@ public class MembershipDueRequest
     public decimal? Amount { get; set; }
     [Required(ErrorMessage = "Ödeme durumu (isPaid) zorunludur.")]
     public bool? IsPaid { get; set; }
+}
+
+public class CreateDueRequest : MembershipDueRequest
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Geçerli bir üye seçin.")]
+    public int MemberId { get; set; }
+    [Required(ErrorMessage = "Dönem zorunludur (yyyy-MM).")]
+    public string Period { get; set; } = "";
 }

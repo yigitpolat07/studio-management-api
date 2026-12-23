@@ -37,6 +37,7 @@ React → Controller → Service → Repository → Supabase PostgreSQL
    3. `database/03_ekler.sql` – bu projede eklenen tablo, sütun ve izinler
    4. `database/04_vucut_haritasi.sql` – Vücut Haritası tabloları
    5. `database/05_harita_ornek_veri.sql` – haritayı dolduran örnek kayıtlar (isteğe bağlı)
+   6. `database/06_aciklamalar.sql` – tablo açıklamaları (isteğe bağlı)
 
    Başlangıç projesinin ilk iki dosyasını daha önce çalıştırdıysanız `03`'ten devam edin.
    `03` çalıştıktan sonra `02` tekrar çalıştırılamaz (hata verir, veriyi bozmaz).

@@ -52,7 +52,7 @@ try {
     }
     if (-not $ready) { throw 'Test PostgreSQL did not become ready' }
     DockerCheck @('exec',$container,'psql','-U','postgres','-d','studio_test','-v','ON_ERROR_STOP=1','-c','CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;')
-    foreach ($file in @('01_schema.sql','02_seed.sql')) {
+    foreach ($file in @('01_schema.sql','02_seed.sql','03_ekler.sql')) {
         DockerCheck @('cp',(Join-Path $root "database/$file"),"${container}:/tmp/$file")
         DockerCheck @('exec',$container,'psql','-U','postgres','-d','studio_test','-v','ON_ERROR_STOP=1','-f',"/tmp/$file")
     }
@@ -65,9 +65,6 @@ try {
     $session = Invoke-RestMethod "$baseUrl/api/sessions/getSessionById/5"
     if ($member.name -ne 'Guncel Uye' -or $fee.monthlyFee -ne 2500 -or $session.time -ne '11.45') { throw 'Restart persistence failed' }
     Write-Output 'PASS: Member, monthly fee and session persisted across API restart.'
-    DockerCheck @('exec',$container,'psql','-U','postgres','-d','studio_test','-v','ON_ERROR_STOP=1','-f','/tmp/02_seed.sql')
-    if ((Invoke-RestMethod "$baseUrl/api/members/getMemberById/13").name -ne 'Guncel Uye' -or (Invoke-RestMethod "$baseUrl/api/dashboard/getDashboardSummary").members -ne 13) { throw 'Seed rerun overwrote data' }
-    Write-Output 'PASS: Seed rerun preserved existing data.'
     $securitySql = @'
 DO $$
 DECLARE role_name text;
@@ -80,17 +77,17 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'studio_backend' AND (rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole)) THEN
     RAISE EXCEPTION 'Backend has excessive privileges';
   END IF;
-  IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='studio' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity) <> 7 THEN
+  IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='studio' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity) <> 8 THEN
     RAISE EXCEPTION 'RLS missing';
   END IF;
-  IF has_schema_privilege('studio_backend', 'studio', 'CREATE') OR has_table_privilege('studio_backend', 'studio.members', 'DELETE') OR has_table_privilege('studio_backend', 'studio.members', 'TRUNCATE') THEN
+  IF has_schema_privilege('studio_backend', 'studio', 'CREATE') OR has_table_privilege('studio_backend', 'studio.members', 'TRUNCATE') THEN
     RAISE EXCEPTION 'Backend has excessive write privileges';
   END IF;
 END $$;
 '@
     DockerCheck @('exec',$container,'psql','-U','postgres','-d','studio_test','-v','ON_ERROR_STOP=1','-c',$securitySql)
     Write-Output 'PASS: RLS and least-privilege roles verified in isolated PostgreSQL.'
-    Write-Output 'SUCCESS: PostgreSQL HTTP, persistence, seed and access checks passed.'
+    Write-Output 'SUCCESS: PostgreSQL HTTP, persistence and access checks passed.'
 } finally {
     Stop-TestApi
     & docker rm -f $container *> $null

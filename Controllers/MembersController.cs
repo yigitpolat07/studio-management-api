@@ -73,4 +73,11 @@ public class MembersController(
     {
         return Ok(fees.UpdateDue(id, period, request));
     }
+
+    [HttpDelete("deleteMember/{id:int}")]
+    public IActionResult Delete(int id)
+    {
+        members.Delete(id);
+        return NoContent();
+    }
 }

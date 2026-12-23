@@ -6,6 +6,14 @@ namespace StudioManagement.DTOs;
 public record LookupDto(int Id, string Name);
 public record TrainerFeeDto(int TrainerId, decimal HourlyFee, string Currency);
 
+// Salon, eğitmen ve ders türü ekleme/düzenleme isteği yalnızca ad taşır.
+public class NameRequest
+{
+    [Required(ErrorMessage = "Ad zorunludur.")]
+    [StringLength(100, MinimumLength = 2, ErrorMessage = "Ad 2-100 karakter olmalıdır.")]
+    public string Name { get; set; } = "";
+}
+
 public class TrainerFeeRequest
 {
     [Required(ErrorMessage = "Saatlik ücret zorunludur.")]

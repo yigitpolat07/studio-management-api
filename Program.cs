@@ -78,10 +78,15 @@ builder.Services.AddScoped<TrainerService>();
 builder.Services.AddScoped<MemberService>();
 builder.Services.AddScoped<MemberLessonService>();
 builder.Services.AddScoped<MembershipFeeService>();
+builder.Services.AddScoped<SessionMemberService>();
+builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<BodyMapService>();
+builder.Services.AddScoped<LessonEffectService>();
+builder.Services.AddScoped<RecommendationService>();
 
 var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy("React", policy =>
-    policy.WithOrigins(origins).WithMethods("GET", "POST", "PUT").WithHeaders("Content-Type")));
+    policy.WithOrigins(origins).WithMethods("GET", "POST", "PUT", "DELETE").WithHeaders("Content-Type")));
 
 var app = builder.Build();
 if (provider == "Postgres")
@@ -94,7 +99,9 @@ if (provider == "Postgres")
     }
     catch (Exception error) when (error is NpgsqlException or ArgumentException or TimeoutException)
     {
-        throw new InvalidOperationException("PostgreSQL bağlantısı/şeması doğrulanamadı. Bağlantıyı, backend rolü yetkilerini ve database/01_schema.sql kurulumunu kontrol edin. Bellek moduna geçilmedi.");
+        // Geliştirme sırasında asıl sebebi gösterir (ör. yanlış parola). Bağlantı metni yazdırılmaz.
+        if (app.Environment.IsDevelopment()) Console.Error.WriteLine($"Sebep: {error.Message}");
+        throw new InvalidOperationException("PostgreSQL bağlantısı/şeması doğrulanamadı. Bağlantıyı, backend rolü yetkilerini ve database klasöründeki SQL dosyalarının sırayla çalıştırıldığını kontrol edin. Bellek moduna geçilmedi.");
     }
 }
 if (publicDemo)

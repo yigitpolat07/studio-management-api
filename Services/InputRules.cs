@@ -2,9 +2,17 @@ using System.ComponentModel.DataAnnotations;
 
 namespace StudioManagement.Services;
 
-// Farklı servislerin aynı para doğrulama kurallarını kullanmasını sağlar.
+// Farklı servislerin aynı ad ve para doğrulama kurallarını kullanmasını sağlar.
 public static class InputRules
 {
+    public static string Name(string? name, string field)
+    {
+        var trimmed = name?.Trim() ?? "";
+        if (trimmed.Length < 2 || trimmed.Length > 100)
+            throw new ValidationException($"{field} boş olamaz; 2-100 karakter olmalıdır.");
+        return trimmed;
+    }
+
     public static decimal Money(decimal? value, string field)
     {
         // Geçersiz tutar yuvarlanıp kaydedilmez; iki basamağı aşarsa istek reddedilir.

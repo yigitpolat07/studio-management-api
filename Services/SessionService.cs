@@ -11,8 +11,7 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
 {
     public IReadOnlyList<TodaySessionDto> GetToday()
     {
-        return repository.GetSessions(clock.Today)
-            .Select(ToDto)
+        return ToDtos(repository.GetSessions(clock.Today))
             .Select(x => new TodaySessionDto(x.Id, x.Time, x.Lesson, x.Room, x.Trainer))
             .ToArray();
     }
@@ -23,7 +22,14 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
             throw new ValidationException("Salon kimliği pozitif olmalıdır.");
         if (roomId.HasValue && !repository.GetRooms().Any(x => x.Id == roomId))
             throw new KeyNotFoundException("Salon bulunamadı.");
-        return repository.GetSessions(date, roomId).Select(ToDto).ToArray();
+        return ToDtos(repository.GetSessions(date, roomId));
+    }
+
+    // Haftalık takvim için seçilen tarihin pazartesi-pazar aralığını getirir.
+    public WeeklySessionsDto GetWeekly(DateOnly? date)
+    {
+        var week = DateRules.Week(date ?? clock.Today);
+        return new WeeklySessionsDto(week.Start, week.End, ToDtos(repository.GetSessionsBetween(week.Start, week.End)));
     }
 
     public SessionDto GetById(int id) => ToDto(repository.GetSession(id)
@@ -43,6 +49,13 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
         return ToDto(session);
     }
 
+    // Oturum silinince yalnızca o oturumun katılımcı kayıtları da silinir; üyeler kalır.
+    public void Delete(int id)
+    {
+        if (repository.GetSession(id) is null) throw new KeyNotFoundException("Oturum bulunamadı.");
+        repository.DeleteSession(id);
+    }
+
     private Session ValidateAndMap(int id, SessionRequest request)
     {
         if (request.Date is null || request.Date == DateOnly.MinValue)
@@ -58,13 +71,16 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
         return new Session(id, request.Date.Value, time, request.LessonTypeId, request.RoomId, request.TrainerId);
     }
 
-    private SessionDto ToDto(Session session)
+    private SessionDto ToDto(Session session) => ToDtos([session])[0];
+
+    // Oturum kimliklerle saklanır; ekranda ders, salon ve eğitmen adları da gerekir.
+    // Listeler her oturum için değil bir kez okunur; böylece sorgu sayısı oturum sayısıyla artmaz.
+    private IReadOnlyList<SessionDto> ToDtos(IReadOnlyList<Session> sessions)
     {
-        // Oturum kimliklerle saklanır; ekranda ders, salon ve eğitmen adları da gerekir.
-        var lesson = repository.GetLessonTypes().Single(x => x.Id == session.LessonTypeId);
-        var room = repository.GetRooms().Single(x => x.Id == session.RoomId);
-        var trainer = repository.GetTrainer(session.TrainerId)!;
-        return new SessionDto(session.Id, session.Date, session.Time.ToString("HH.mm", CultureInfo.InvariantCulture),
-            lesson.Id, lesson.Name, room.Id, room.Name, trainer.Id, trainer.Name);
+        var lessons = repository.GetLessonTypes().ToDictionary(x => x.Id, x => x.Name);
+        var rooms = repository.GetRooms().ToDictionary(x => x.Id, x => x.Name);
+        var trainers = repository.GetTrainers().ToDictionary(x => x.Id, x => x.Name);
+        return sessions.Select(x => new SessionDto(x.Id, x.Date, x.Time.ToString("HH.mm", CultureInfo.InvariantCulture),
+            x.LessonTypeId, lessons[x.LessonTypeId], x.RoomId, rooms[x.RoomId], x.TrainerId, trainers[x.TrainerId])).ToArray();
     }
 }

@@ -16,21 +16,36 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
             SELECT id, session_date, start_time, lesson_type_id, room_id, trainer_id FROM studio.sessions LIMIT 0;
             SELECT id, name, monthly_fee FROM studio.members LIMIT 0;
             SELECT member_id, lesson_type_id FROM studio.enrollments LIMIT 0;
-            SELECT member_id, period, amount, is_paid FROM studio.membership_dues LIMIT 0;
+            SELECT member_id, period, amount, is_paid, paid_date FROM studio.membership_dues LIMIT 0;
+            SELECT session_id, member_id FROM studio.session_members LIMIT 0;
             """);
         command.ExecuteNonQuery();
     }
 
     // Salon, eğitmen ve ders türü
     public IReadOnlyList<Room> GetRooms() => Query("SELECT id, name FROM studio.rooms ORDER BY id",
-        row => new Room(row.GetInt32(0), row.GetString(1)));
+        ReadRoom);
+    public Room AddRoom(string name) => Query("INSERT INTO studio.rooms (name) VALUES (@name) RETURNING id, name",
+        ReadRoom, ("name", name)).Single();
+    public void UpdateRoom(int id, string name) => Update("UPDATE studio.rooms SET name = @name WHERE id = @id",
+        ("name", name), ("id", id));
+    public void DeleteRoom(int id) => Update("DELETE FROM studio.rooms WHERE id = @id", ("id", id));
     public IReadOnlyList<Trainer> GetTrainers() => Query("SELECT id, name, hourly_fee FROM studio.trainers ORDER BY id", ReadTrainer);
     public Trainer? GetTrainer(int id) => Query("SELECT id, name, hourly_fee FROM studio.trainers WHERE id = @id",
         ReadTrainer, ("id", id)).SingleOrDefault();
-    public void UpdateTrainer(Trainer trainer) => Update("UPDATE studio.trainers SET hourly_fee = @fee WHERE id = @id",
-        ("fee", trainer.HourlyFee), ("id", trainer.Id));
+    public Trainer AddTrainer(string name) => Query("""
+        INSERT INTO studio.trainers (name, hourly_fee) VALUES (@name, 0) RETURNING id, name, hourly_fee
+        """, ReadTrainer, ("name", name)).Single();
+    public void UpdateTrainer(Trainer trainer) => Update("UPDATE studio.trainers SET name = @name, hourly_fee = @fee WHERE id = @id",
+        ("name", trainer.Name), ("fee", trainer.HourlyFee), ("id", trainer.Id));
+    public void DeleteTrainer(int id) => Update("DELETE FROM studio.trainers WHERE id = @id", ("id", id));
     public IReadOnlyList<LessonType> GetLessonTypes() => Query("SELECT id, name FROM studio.lesson_types ORDER BY id",
-        row => new LessonType(row.GetInt32(0), row.GetString(1)));
+        ReadLessonType);
+    public LessonType AddLessonType(string name) => Query("INSERT INTO studio.lesson_types (name) VALUES (@name) RETURNING id, name",
+        ReadLessonType, ("name", name)).Single();
+    public void UpdateLessonType(int id, string name) => Update("UPDATE studio.lesson_types SET name = @name WHERE id = @id",
+        ("name", name), ("id", id));
+    public void DeleteLessonType(int id) => Update("DELETE FROM studio.lesson_types WHERE id = @id", ("id", id));
 
     // Ders programı
     public IReadOnlyList<Session> GetSessions(DateOnly? date = null, int? roomId = null)
@@ -56,6 +71,22 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         lesson_type_id = @lesson, room_id = @room, trainer_id = @trainer WHERE id = @id
         """, ("date", session.Date), ("time", session.Time), ("lesson", session.LessonTypeId),
         ("room", session.RoomId), ("trainer", session.TrainerId), ("id", session.Id));
+    public void DeleteSession(int id) => Update("DELETE FROM studio.sessions WHERE id = @id", ("id", id));
+    public IReadOnlyList<Session> GetSessionsBetween(DateOnly start, DateOnly end) => Query("""
+        SELECT id, session_date, start_time, lesson_type_id, room_id, trainer_id FROM studio.sessions
+        WHERE session_date BETWEEN @start AND @end ORDER BY session_date, start_time, id
+        """, ReadSession, ("start", start), ("end", end));
+
+    // Oturum katılımcıları
+    public IReadOnlyList<SessionMember> GetSessionMembers(int sessionId) => Query(
+        "SELECT session_id, member_id FROM studio.session_members WHERE session_id = @id ORDER BY member_id",
+        row => new SessionMember(row.GetInt32(0), row.GetInt32(1)), ("id", sessionId));
+    public void AddSessionMember(SessionMember item) => Update(
+        "INSERT INTO studio.session_members (session_id, member_id) VALUES (@session, @member)",
+        ("session", item.SessionId), ("member", item.MemberId));
+    public void DeleteSessionMember(SessionMember item) => Update(
+        "DELETE FROM studio.session_members WHERE session_id = @session AND member_id = @member",
+        ("session", item.SessionId), ("member", item.MemberId));
 
     // Üye ve aylık aidat tutarı
     public IReadOnlyList<Member> GetMembers() => Query("SELECT id, name, monthly_fee FROM studio.members ORDER BY id", ReadMember);
@@ -69,6 +100,8 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         ("name", name), ("id", id));
     public void UpdateMonthlyFee(int id, decimal amount) => Update("UPDATE studio.members SET monthly_fee = @amount WHERE id = @id",
         ("amount", amount), ("id", id));
+    // Ders ve oturum kayıtları veritabanındaki ON DELETE CASCADE ile birlikte silinir.
+    public void DeleteMember(int id) => Update("DELETE FROM studio.members WHERE id = @id", ("id", id));
 
     // Üye ders kayıtları
     public IReadOnlyList<Enrollment> GetEnrollments(int memberId) => Query("""
@@ -95,17 +128,49 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         }
         transaction.Commit();
     }
+    public bool HasEnrollments(int lessonTypeId) => Query(
+        "SELECT EXISTS (SELECT 1 FROM studio.enrollments WHERE lesson_type_id = @id)",
+        row => row.GetBoolean(0), ("id", lessonTypeId)).Single();
 
     // Aylık ödeme kayıtları
     public MembershipDue? GetDue(int memberId, string period) => Query("""
-        SELECT member_id, period, amount, is_paid FROM studio.membership_dues
+        SELECT member_id, period, amount, is_paid, paid_date FROM studio.membership_dues
         WHERE member_id = @id AND period = @period
-        """, row => new MembershipDue(row.GetInt32(0), row.GetString(1), row.GetDecimal(2), row.GetBoolean(3)),
-        ("id", memberId), ("period", period)).SingleOrDefault();
+        """, ReadDue, ("id", memberId), ("period", period)).SingleOrDefault();
     public void SaveDue(MembershipDue due) => Update("""
-        INSERT INTO studio.membership_dues (member_id, period, amount, is_paid) VALUES (@id, @period, @amount, @paid)
-        ON CONFLICT (member_id, period) DO UPDATE SET amount = EXCLUDED.amount, is_paid = EXCLUDED.is_paid
-        """, ("id", due.MemberId), ("period", due.Period), ("amount", due.Amount), ("paid", due.IsPaid));
+        INSERT INTO studio.membership_dues (member_id, period, amount, is_paid, paid_date)
+        VALUES (@id, @period, @amount, @paid, @paidDate)
+        ON CONFLICT (member_id, period) DO UPDATE
+        SET amount = EXCLUDED.amount, is_paid = EXCLUDED.is_paid, paid_date = EXCLUDED.paid_date
+        """, ("id", due.MemberId), ("period", due.Period), ("amount", due.Amount), ("paid", due.IsPaid),
+        ("paidDate", due.PaidDate ?? (object)DBNull.Value));
+    public void DeleteDue(int memberId, string period) => Update(
+        "DELETE FROM studio.membership_dues WHERE member_id = @id AND period = @period", ("id", memberId), ("period", period));
+    public bool HasDues(int memberId) => Query(
+        "SELECT EXISTS (SELECT 1 FROM studio.membership_dues WHERE member_id = @id)",
+        row => row.GetBoolean(0), ("id", memberId)).Single();
+    public IReadOnlyList<MembershipDue> GetDues(string period) => Query("""
+        SELECT member_id, period, amount, is_paid, paid_date FROM studio.membership_dues
+        WHERE period = @period ORDER BY member_id
+        """, ReadDue, ("period", period));
+
+    // Raporlar: üç toplam tek sorguda, veritabanında hesaplanır.
+    public ReportTotals GetReportTotals(DateOnly weekStart, DateOnly weekEnd, DateOnly monthStart, DateOnly monthEnd) => Query("""
+        SELECT
+            COALESCE(SUM(amount) FILTER (WHERE paid_date BETWEEN @weekStart AND @weekEnd), 0),
+            COALESCE(SUM(amount) FILTER (WHERE paid_date BETWEEN @monthStart AND @monthEnd), 0),
+            COALESCE(SUM(amount) FILTER (WHERE NOT is_paid), 0)
+        FROM studio.membership_dues
+        """, row => new ReportTotals(row.GetDecimal(0), row.GetDecimal(1), row.GetDecimal(2)),
+        ("weekStart", weekStart), ("weekEnd", weekEnd), ("monthStart", monthStart), ("monthEnd", monthEnd)).Single();
+    public IReadOnlyList<MembershipDue> GetPaidDues(DateOnly start, DateOnly end) => Query("""
+        SELECT member_id, period, amount, is_paid, paid_date FROM studio.membership_dues
+        WHERE paid_date BETWEEN @start AND @end ORDER BY paid_date, member_id
+        """, ReadDue, ("start", start), ("end", end));
+    public IReadOnlyList<MembershipDue> GetPendingDues() => Query("""
+        SELECT member_id, period, amount, is_paid, paid_date FROM studio.membership_dues
+        WHERE NOT is_paid ORDER BY period, member_id
+        """, ReadDue);
 
     private List<T> Query<T>(string sql, Func<NpgsqlDataReader, T> map, params (string Name, object Value)[] parameters)
     {
@@ -126,6 +191,10 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         foreach (var parameter in parameters) command.Parameters.AddWithValue(parameter.Name, parameter.Value);
         return command;
     }
+    private static Room ReadRoom(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetString(1));
+    private static LessonType ReadLessonType(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetString(1));
+    private static MembershipDue ReadDue(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetString(1), row.GetDecimal(2),
+        row.GetBoolean(3), row.IsDBNull(4) ? null : row.GetFieldValue<DateOnly>(4));
     private static Trainer ReadTrainer(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetString(1), row.GetDecimal(2));
     private static Member ReadMember(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetString(1), row.GetDecimal(2));
     private static Session ReadSession(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetFieldValue<DateOnly>(1),

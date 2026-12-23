@@ -11,13 +11,19 @@ public class MockStudioRepository : IStudioRepository
     private readonly List<Room> rooms = [new(1, "Salon 1"), new(2, "Salon 2"), new(3, "Salon 3")];
     private readonly List<Trainer> trainers = [new(1, "Ece", 600), new(2, "Deniz", 550), new(3, "Ada", 650), new(4, "Can", 500)];
     private readonly List<LessonType> lessonTypes = [new(1, "Reformer"), new(2, "Mat Pilates"), new(3, "Yoga")];
+    private readonly List<BodyRegion> bodyRegions = [new(1, "shoulders", "Omuz"), new(2, "chest", "Göğüs"), new(3, "arms", "Kol"),
+        new(4, "core", "Karın"), new(5, "upper_back", "Sırt"), new(6, "lower_back", "Bel"), new(7, "glutes", "Kalça"),
+        new(8, "quads", "Ön bacak"), new(9, "hamstrings", "Arka bacak"), new(10, "calves", "Baldır")];
+    private readonly List<LessonEffect> lessonEffects = [new(1, 4, 3), new(1, 7, 2), new(1, 8, 2), new(1, 3, 1),
+        new(2, 4, 3), new(2, 6, 2), new(2, 7, 1), new(3, 5, 2), new(3, 1, 2), new(3, 9, 2), new(3, 6, 1)];
+    private readonly List<MemberRegion> memberRegions = [new(1, 5, "focus"), new(1, 10, "care")];
     private readonly List<Member> members = Enumerable.Range(1, 12)
         .Select(id => new Member(id, $"Örnek Üye {id:00}", 1800)).ToList();
     private readonly List<Enrollment> enrollments = Enumerable.Range(1, 12)
         .Select(id => new Enrollment(id, (id - 1) % 3 + 1)).ToList();
     private readonly List<Session> sessions;
     private readonly List<MembershipDue> dues;
-    private readonly List<SessionMember> sessionMembers = [];
+    private readonly List<SessionMember> sessionMembers = [new(4, 1, true), new(4, 2, true)];
     private int nextRoomId = 4;
     private int nextTrainerId = 5;
     private int nextLessonTypeId = 4;
@@ -76,7 +82,14 @@ public class MockStudioRepository : IStudioRepository
     {
         lock (gate) lessonTypes[lessonTypes.FindIndex(x => x.Id == id)] = new LessonType(id, name);
     }
-    public void DeleteLessonType(int id) { lock (gate) lessonTypes.RemoveAll(x => x.Id == id); }
+    public void DeleteLessonType(int id)
+    {
+        lock (gate)
+        {
+            lessonEffects.RemoveAll(x => x.LessonTypeId == id);
+            lessonTypes.RemoveAll(x => x.Id == id);
+        }
+    }
 
     public IReadOnlyList<Trainer> GetTrainers() { lock (gate) return trainers.ToArray(); }
     public Trainer? GetTrainer(int id) { lock (gate) return trainers.Find(x => x.Id == id); }
@@ -134,7 +147,7 @@ public class MockStudioRepository : IStudioRepository
         lock (gate) return sessionMembers.Where(x => x.SessionId == sessionId).ToArray();
     }
     public void AddSessionMember(SessionMember item) { lock (gate) sessionMembers.Add(item); }
-    public void DeleteSessionMember(SessionMember item) { lock (gate) sessionMembers.Remove(item); }
+    public void DeleteSessionMember(SessionMember item) { lock (gate) sessionMembers.RemoveAll(x => x.SessionId == item.SessionId && x.MemberId == item.MemberId); }
 
     // Üye ve aylık aidat tutarı
     public IReadOnlyList<Member> GetMembers() { lock (gate) return members.ToArray(); }
@@ -170,6 +183,7 @@ public class MockStudioRepository : IStudioRepository
         {
             enrollments.RemoveAll(x => x.MemberId == id);
             sessionMembers.RemoveAll(x => x.MemberId == id);
+            memberRegions.RemoveAll(x => x.MemberId == id);
             members.RemoveAll(x => x.Id == id);
         }
     }
@@ -225,5 +239,63 @@ public class MockStudioRepository : IStudioRepository
     public IReadOnlyList<MembershipDue> GetPendingDues()
     {
         lock (gate) return dues.Where(x => !x.IsPaid).OrderBy(x => x.Period).ThenBy(x => x.MemberId).ToArray();
+    }
+
+    // Yoklama
+    public void UpdateAttendance(SessionMember item)
+    {
+        lock (gate) sessionMembers[sessionMembers.FindIndex(x => x.SessionId == item.SessionId && x.MemberId == item.MemberId)] = item;
+    }
+    public IReadOnlyList<int> GetMemberSessionIds(int memberId)
+    {
+        lock (gate) return sessionMembers.Where(x => x.MemberId == memberId).Select(x => x.SessionId).ToArray();
+    }
+    public IReadOnlyList<Session> GetAttendedSessions(int memberId, DateOnly start, DateOnly end)
+    {
+        lock (gate)
+        {
+            var ids = sessionMembers.Where(x => x.MemberId == memberId && x.Attended).Select(x => x.SessionId).ToHashSet();
+            return GetSessionsBetween(start, end).Where(x => ids.Contains(x.Id)).Reverse().ToArray();
+        }
+    }
+
+    // Vücut haritası
+    public IReadOnlyList<BodyRegion> GetBodyRegions() => bodyRegions.ToArray();
+    public IReadOnlyList<LessonEffect> GetLessonEffects() { lock (gate) return lessonEffects.ToArray(); }
+    public void ReplaceLessonEffects(int lessonTypeId, IReadOnlyList<LessonEffect> effects)
+    {
+        lock (gate)
+        {
+            lessonEffects.RemoveAll(x => x.LessonTypeId == lessonTypeId);
+            lessonEffects.AddRange(effects);
+        }
+    }
+    public IReadOnlyList<MemberRegion> GetMemberRegions(int memberId)
+    {
+        lock (gate) return memberRegions.Where(x => x.MemberId == memberId).ToArray();
+    }
+    public void ReplaceMemberRegions(int memberId, IReadOnlyList<MemberRegion> regions)
+    {
+        lock (gate)
+        {
+            memberRegions.RemoveAll(x => x.MemberId == memberId);
+            memberRegions.AddRange(regions);
+        }
+    }
+    public IReadOnlyList<RegionPoints> GetMemberPoints(DateOnly start, DateOnly end, int? memberId = null)
+    {
+        lock (gate) return (from item in sessionMembers
+                            where item.Attended && (memberId is null || item.MemberId == memberId)
+                            join session in GetSessionsBetween(start, end) on item.SessionId equals session.Id
+                            join effect in lessonEffects on session.LessonTypeId equals effect.LessonTypeId
+                            group effect.Intensity by new { item.MemberId, effect.RegionId } into g
+                            select new RegionPoints(g.Key.MemberId, g.Key.RegionId, g.Sum())).ToArray();
+    }
+    public IReadOnlyList<RegionPoints> GetProgramPoints(DateOnly start, DateOnly end)
+    {
+        lock (gate) return (from session in GetSessionsBetween(start, end)
+                            join effect in lessonEffects on session.LessonTypeId equals effect.LessonTypeId
+                            group effect.Intensity by effect.RegionId into g
+                            select new RegionPoints(0, g.Key, g.Sum())).ToArray();
     }
 }

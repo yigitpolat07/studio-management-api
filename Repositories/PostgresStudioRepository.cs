@@ -17,7 +17,10 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
             SELECT id, name, monthly_fee FROM studio.members LIMIT 0;
             SELECT member_id, lesson_type_id FROM studio.enrollments LIMIT 0;
             SELECT member_id, period, amount, is_paid, paid_date FROM studio.membership_dues LIMIT 0;
-            SELECT session_id, member_id FROM studio.session_members LIMIT 0;
+            SELECT session_id, member_id, attended FROM studio.session_members LIMIT 0;
+            SELECT id, code, name FROM studio.body_regions LIMIT 0;
+            SELECT lesson_type_id, region_id, intensity FROM studio.lesson_effects LIMIT 0;
+            SELECT member_id, region_id, kind FROM studio.member_regions LIMIT 0;
             """);
         command.ExecuteNonQuery();
     }
@@ -79,8 +82,8 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
 
     // Oturum katılımcıları
     public IReadOnlyList<SessionMember> GetSessionMembers(int sessionId) => Query(
-        "SELECT session_id, member_id FROM studio.session_members WHERE session_id = @id ORDER BY member_id",
-        row => new SessionMember(row.GetInt32(0), row.GetInt32(1)), ("id", sessionId));
+        "SELECT session_id, member_id, attended FROM studio.session_members WHERE session_id = @id ORDER BY member_id",
+        row => new SessionMember(row.GetInt32(0), row.GetInt32(1), row.GetBoolean(2)), ("id", sessionId));
     public void AddSessionMember(SessionMember item) => Update(
         "INSERT INTO studio.session_members (session_id, member_id) VALUES (@session, @member)",
         ("session", item.SessionId), ("member", item.MemberId));
@@ -199,4 +202,78 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
     private static Member ReadMember(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetString(1), row.GetDecimal(2));
     private static Session ReadSession(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetFieldValue<DateOnly>(1),
         row.GetFieldValue<TimeOnly>(2), row.GetInt32(3), row.GetInt32(4), row.GetInt32(5));
+
+    // Yoklama
+    public void UpdateAttendance(SessionMember item) => Update(
+        "UPDATE studio.session_members SET attended = @attended WHERE session_id = @session AND member_id = @member",
+        ("attended", item.Attended), ("session", item.SessionId), ("member", item.MemberId));
+    public IReadOnlyList<int> GetMemberSessionIds(int memberId) => Query(
+        "SELECT session_id FROM studio.session_members WHERE member_id = @id", row => row.GetInt32(0), ("id", memberId));
+    public IReadOnlyList<Session> GetAttendedSessions(int memberId, DateOnly start, DateOnly end) => Query("""
+        SELECT s.id, s.session_date, s.start_time, s.lesson_type_id, s.room_id, s.trainer_id
+        FROM studio.session_members sm JOIN studio.sessions s ON s.id = sm.session_id
+        WHERE sm.member_id = @id AND sm.attended AND s.session_date BETWEEN @start AND @end
+        ORDER BY s.session_date DESC, s.start_time DESC
+        """, ReadSession, ("id", memberId), ("start", start), ("end", end));
+
+    // Vücut haritası
+    public IReadOnlyList<BodyRegion> GetBodyRegions() => Query("SELECT id, code, name FROM studio.body_regions ORDER BY id",
+        row => new BodyRegion(row.GetInt32(0), row.GetString(1), row.GetString(2)));
+    public IReadOnlyList<LessonEffect> GetLessonEffects() => Query(
+        "SELECT lesson_type_id, region_id, intensity FROM studio.lesson_effects ORDER BY lesson_type_id, region_id",
+        row => new LessonEffect(row.GetInt32(0), row.GetInt32(1), row.GetInt32(2)));
+    public void ReplaceLessonEffects(int lessonTypeId, IReadOnlyList<LessonEffect> effects)
+    {
+        // Silme ve ekleme aynı transaction'da: hata olursa eski liste geri gelir.
+        using var connection = dataSource.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        using var delete = new NpgsqlCommand("DELETE FROM studio.lesson_effects WHERE lesson_type_id = @id", connection, transaction);
+        delete.Parameters.AddWithValue("id", lessonTypeId);
+        delete.ExecuteNonQuery();
+        foreach (var effect in effects)
+        {
+            using var insert = new NpgsqlCommand("INSERT INTO studio.lesson_effects (lesson_type_id, region_id, intensity) VALUES (@lesson, @region, @intensity)", connection, transaction);
+            insert.Parameters.AddWithValue("lesson", effect.LessonTypeId);
+            insert.Parameters.AddWithValue("region", effect.RegionId);
+            insert.Parameters.AddWithValue("intensity", effect.Intensity);
+            insert.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+    public IReadOnlyList<MemberRegion> GetMemberRegions(int memberId) => Query(
+        "SELECT member_id, region_id, kind FROM studio.member_regions WHERE member_id = @id ORDER BY region_id",
+        row => new MemberRegion(row.GetInt32(0), row.GetInt32(1), row.GetString(2)), ("id", memberId));
+    public void ReplaceMemberRegions(int memberId, IReadOnlyList<MemberRegion> regions)
+    {
+        using var connection = dataSource.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        using var delete = new NpgsqlCommand("DELETE FROM studio.member_regions WHERE member_id = @id", connection, transaction);
+        delete.Parameters.AddWithValue("id", memberId);
+        delete.ExecuteNonQuery();
+        foreach (var region in regions)
+        {
+            using var insert = new NpgsqlCommand("INSERT INTO studio.member_regions (member_id, region_id, kind) VALUES (@member, @region, @kind)", connection, transaction);
+            insert.Parameters.AddWithValue("member", region.MemberId);
+            insert.Parameters.AddWithValue("region", region.RegionId);
+            insert.Parameters.AddWithValue("kind", region.Kind);
+            insert.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+
+    // Puanlar veritabanında toplanır: gelinen her ders, bölgeye yoğunluğu kadar puan ekler.
+    public IReadOnlyList<RegionPoints> GetMemberPoints(DateOnly start, DateOnly end, int? memberId = null) => Query("""
+        SELECT sm.member_id, e.region_id, SUM(e.intensity)::int
+        FROM studio.session_members sm
+        JOIN studio.sessions s ON s.id = sm.session_id
+        JOIN studio.lesson_effects e ON e.lesson_type_id = s.lesson_type_id
+        WHERE sm.attended AND s.session_date BETWEEN @start AND @end AND (@all OR sm.member_id = @member)
+        GROUP BY sm.member_id, e.region_id
+        """, ReadPoints, ("start", start), ("end", end), ("all", memberId is null), ("member", memberId ?? 0));
+    public IReadOnlyList<RegionPoints> GetProgramPoints(DateOnly start, DateOnly end) => Query("""
+        SELECT 0, e.region_id, SUM(e.intensity)::int
+        FROM studio.sessions s JOIN studio.lesson_effects e ON e.lesson_type_id = s.lesson_type_id
+        WHERE s.session_date BETWEEN @start AND @end GROUP BY e.region_id
+        """, ReadPoints, ("start", start), ("end", end));
+    private static RegionPoints ReadPoints(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetInt32(1), row.GetInt32(2));
 }

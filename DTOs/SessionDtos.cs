@@ -26,6 +26,8 @@ public record WeeklySessionsDto(
     DateOnly WeekEnd,
     IReadOnlyList<SessionDto> Sessions);
 
+public record SessionMemberDto(int Id, string Name, bool Attended);
+
 public class SessionMemberRequest
 {
     [Range(1, int.MaxValue, ErrorMessage = "Geçerli bir üye seçin.")]

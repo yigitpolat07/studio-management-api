@@ -33,6 +33,18 @@ public interface IStudioRepository
     IReadOnlyList<SessionMember> GetSessionMembers(int sessionId);
     void AddSessionMember(SessionMember item);
     void DeleteSessionMember(SessionMember item);
+    void UpdateAttendance(SessionMember item);
+    IReadOnlyList<int> GetMemberSessionIds(int memberId);
+    IReadOnlyList<Session> GetAttendedSessions(int memberId, DateOnly start, DateOnly end);
+
+    // Vücut haritası
+    IReadOnlyList<BodyRegion> GetBodyRegions();
+    IReadOnlyList<LessonEffect> GetLessonEffects();
+    void ReplaceLessonEffects(int lessonTypeId, IReadOnlyList<LessonEffect> effects);
+    IReadOnlyList<MemberRegion> GetMemberRegions(int memberId);
+    void ReplaceMemberRegions(int memberId, IReadOnlyList<MemberRegion> regions);
+    IReadOnlyList<RegionPoints> GetMemberPoints(DateOnly start, DateOnly end, int? memberId = null);
+    IReadOnlyList<RegionPoints> GetProgramPoints(DateOnly start, DateOnly end);
 
     // Üye ve aylık aidat tutarı
     IReadOnlyList<Member> GetMembers();

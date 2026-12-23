@@ -52,7 +52,7 @@ try {
     }
     if (-not $ready) { throw 'Test PostgreSQL did not become ready' }
     DockerCheck @('exec',$container,'psql','-U','postgres','-d','studio_test','-v','ON_ERROR_STOP=1','-c','CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;')
-    foreach ($file in @('01_schema.sql','02_seed.sql','03_ekler.sql')) {
+    foreach ($file in @('01_schema.sql','02_seed.sql','03_ekler.sql','04_vucut_haritasi.sql')) {
         DockerCheck @('cp',(Join-Path $root "database/$file"),"${container}:/tmp/$file")
         DockerCheck @('exec',$container,'psql','-U','postgres','-d','studio_test','-v','ON_ERROR_STOP=1','-f',"/tmp/$file")
     }
@@ -77,7 +77,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'studio_backend' AND (rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole)) THEN
     RAISE EXCEPTION 'Backend has excessive privileges';
   END IF;
-  IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='studio' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity) <> 8 THEN
+  IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='studio' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity) <> 11 THEN
     RAISE EXCEPTION 'RLS missing';
   END IF;
   IF has_schema_privilege('studio_backend', 'studio', 'CREATE') OR has_table_privilege('studio_backend', 'studio.members', 'TRUNCATE') THEN

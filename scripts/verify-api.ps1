@@ -144,6 +144,15 @@ try {
         'PUT /api/trainers/updateTrainerFee/{id}',
         'GET /api/lesson-types/getLessonTypes',
         # Eklenen işlemler
+        'GET /api/body-map/getLessonEffects/{lessonTypeId}',
+        'GET /api/body-map/getMemberBalances',
+        'GET /api/body-map/getMemberMap/{memberId}',
+        'GET /api/body-map/getProgramMap',
+        'GET /api/body-map/getRecommendations/{memberId}',
+        'GET /api/body-map/getRegions',
+        'PUT /api/body-map/updateLessonEffects/{lessonTypeId}',
+        'PUT /api/body-map/updateMemberRegions/{memberId}',
+        'PUT /api/sessions/updateAttendance/{id}/{memberId}',
         'DELETE /api/dues/deleteDue/{memberId}/{period}',
         'DELETE /api/lesson-types/deleteLessonType/{id}',
         'DELETE /api/members/deleteMember/{id}',
@@ -169,7 +178,7 @@ try {
             "$($operation.Name.ToUpperInvariant()) $($path.Name)"
         }
     })
-    Assert ($actualOperations.Count -eq 40 -and -not (Compare-Object $expectedOperations $actualOperations)) 'Swagger exposes only the 40 descriptive operations'
+    Assert ($actualOperations.Count -eq 49 -and -not (Compare-Object $expectedOperations $actualOperations)) 'Swagger exposes only the 49 descriptive operations'
     $legacyOperations = @(
         'GET /api/dashboard/summary',
         'GET /api/members',

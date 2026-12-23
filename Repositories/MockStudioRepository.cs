@@ -8,9 +8,9 @@ namespace StudioManagement.Repositories;
 public class MockStudioRepository : IStudioRepository
 {
     private readonly object gate = new();
-    private readonly List<Room> rooms = [new(1, "Salon 1"), new(2, "Salon 2"), new(3, "Salon 3")];
+    private readonly List<Room> rooms = [new(1, "Ağırlık Salonu"), new(2, "Fonksiyonel Alan"), new(3, "Grup Dersi Salonu")];
     private readonly List<Trainer> trainers = [new(1, "Ece", 600), new(2, "Deniz", 550), new(3, "Ada", 650), new(4, "Can", 500)];
-    private readonly List<LessonType> lessonTypes = [new(1, "Reformer"), new(2, "Mat Pilates"), new(3, "Yoga")];
+    private readonly List<LessonType> lessonTypes = [new(1, "Full Body"), new(2, "Karın ve Core"), new(3, "Sırt ve Omuz")];
     private readonly List<BodyRegion> bodyRegions = [new(1, "shoulders", "Omuz"), new(2, "chest", "Göğüs"), new(3, "arms", "Kol"),
         new(4, "core", "Karın"), new(5, "upper_back", "Sırt"), new(6, "lower_back", "Bel"), new(7, "glutes", "Kalça"),
         new(8, "quads", "Ön bacak"), new(9, "hamstrings", "Arka bacak"), new(10, "calves", "Baldır")];

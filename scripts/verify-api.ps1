@@ -1,4 +1,4 @@
-param([string]$BaseUrl = 'http://localhost:5050')
+﻿param([string]$BaseUrl = 'http://localhost:5050')
 # API yanıtlarını, eski yolların kapalı olduğunu ve tarayıcı erişimini kontrol eder.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
@@ -43,7 +43,7 @@ try {
     Assert ($summary.rooms -eq 3 -and $summary.members -eq 12 -and $summary.trainers -eq 4) 'Initial summary is 3 / 12 / 4 (run against a fresh server)'
     $todayRows = (Send GET '/api/sessions/getTodaySessions').Data
     Assert ($todayRows.Count -eq 2) 'Today excludes yesterday and tomorrow'
-    Assert ($todayRows[0].id -eq 1 -and $todayRows[0].time -eq '17.00' -and $todayRows[0].lesson -eq 'Reformer' -and $todayRows[0].room -eq 'Salon 1' -and $todayRows[0].trainer -eq 'Ece') 'React table contract'
+    Assert ($todayRows[0].id -eq 1 -and $todayRows[0].time -eq '17.00' -and $todayRows[0].lesson -eq 'Full Body' -and $todayRows[0].room -eq 'Ağırlık Salonu' -and $todayRows[0].trainer -eq 'Ece') 'React table contract'
     Assert ((@($todayRows[0].PSObject.Properties.Name | Sort-Object) -join ',') -eq 'id,lesson,room,time,trainer') 'Today DTO has exactly the five contracted fields'
     Assert ((Send GET '/api/rooms/getRooms').Data.Count -eq $summary.rooms) 'Rooms and summary share data'
     Assert ((Send GET '/api/trainers/getTrainers').Data.Count -eq $summary.trainers) 'Trainers and summary share data'
@@ -54,12 +54,12 @@ try {
     $createdResponse = Send POST '/api/sessions/createSession' $sessionBody 201
     $sessionId = $createdResponse.Data.id
     Assert ($createdResponse.Headers -match "/api/sessions/getSessionById/$sessionId") 'Session Created response has Location'
-    Assert ((Send GET "/api/sessions/getSessionById/$sessionId").Data.lesson -eq 'Yoga') 'Created session is readable with lesson name'
+    Assert ((Send GET "/api/sessions/getSessionById/$sessionId").Data.lesson -eq 'Sırt ve Omuz') 'Created session is readable with lesson name'
     $sessionBody.time = '11.45'; $sessionBody.roomId = 2; $sessionBody.trainerId = 1
     $null = Send PUT "/api/sessions/updateSession/$sessionId" $sessionBody
     $sessions = (Send GET "/api/sessions/getSessions?date=$today&roomId=2").Data
     $updated = $sessions | Where-Object id -eq $sessionId
-    Assert ($updated.time -eq '11.45' -and $updated.room -eq 'Salon 2' -and $updated.trainer -eq 'Ece') 'Updated session is returned by combined filters with names'
+    Assert ($updated.time -eq '11.45' -and $updated.room -eq 'Fonksiyonel Alan' -and $updated.trainer -eq 'Ece') 'Updated session is returned by combined filters with names'
     Assert (@((Send GET '/api/sessions/getTodaySessions').Data | Where-Object id -eq $sessionId).Count -eq 1) 'Created session appears in today table'
     Assert ((Send GET '/api/sessions/getSessions?date=2000-01-01').Data.Count -eq 0) 'Empty date filter'
 
@@ -71,7 +71,7 @@ try {
     Assert (((Send GET '/api/members/getMembers').Data | Where-Object id -eq $memberId).name -eq 'Guncel Uye') 'Updated member is returned by list'
     $null = Send PUT "/api/members/updateMemberLessons/$memberId" @{ lessonTypeIds = @(1, 3) }
     $lessons = (Send GET "/api/members/getMemberLessons/$memberId").Data.lessons
-    Assert ($lessons.Count -eq 2 -and $lessons[0].name -eq 'Reformer') 'Enrollment replacement is readable with names'
+    Assert ($lessons.Count -eq 2 -and $lessons[0].name -eq 'Full Body') 'Enrollment replacement is readable with names'
     $null = Send PUT "/api/members/updateMemberMonthlyFee/$memberId" @{ monthlyFee = 2200 }
     Assert ((Send GET "/api/members/getMemberMonthlyFee/$memberId").Data.monthlyFee -eq 2200) 'Monthly fee update is readable'
     $due = (Send GET "/api/members/getMemberDue/$memberId/$period").Data

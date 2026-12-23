@@ -1,6 +1,6 @@
 # Denge – Studio Management API
 
-Yazılım Mimarisi ve İnternet Programcılığı I dersleri için hazırlanan pilates stüdyosu yönetim API'si.
+Yazılım Mimarisi ve İnternet Programcılığı I dersleri için hazırlanan fitness salonu yönetim API'si.
 Üye, salon, eğitmen, ders türü, oturum, katılımcı, aidat ve rapor işlemlerini yapar.
 
 **Projenin farkı – Vücut Haritası:** Her ders türünün hangi kası ne kadar çalıştırdığı kayıtlıdır. Üye derse geldikçe
@@ -39,6 +39,7 @@ React → Controller → Service → Repository → Supabase PostgreSQL
    5. `database/05_harita_ornek_veri.sql` – haritayı dolduran örnek kayıtlar (isteğe bağlı)
    6. `database/06_aciklamalar.sql` – tablo açıklamaları (isteğe bağlı)
    7. `database/07_turkce_tablo_adlari.sql` – tablo adlarını Türkçe yapar (**zorunlu**, kod bu adları kullanır)
+   8. `database/08_fitness.sql` – örnek salon ve dersleri fitness salonuna uyarlar
 
    Başlangıç projesinin ilk iki dosyasını daha önce çalıştırdıysanız `03`'ten devam edin.
    `03` çalıştıktan sonra `02` tekrar çalıştırılamaz (hata verir, veriyi bozmaz).

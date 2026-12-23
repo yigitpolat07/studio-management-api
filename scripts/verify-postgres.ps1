@@ -52,7 +52,7 @@ try {
     }
     if (-not $ready) { throw 'Test PostgreSQL did not become ready' }
     DockerCheck @('exec',$container,'psql','-U','postgres','-d','studio_test','-v','ON_ERROR_STOP=1','-c','CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;')
-    foreach ($file in @('01_schema.sql','02_seed.sql','03_ekler.sql','04_vucut_haritasi.sql','07_turkce_tablo_adlari.sql')) {
+    foreach ($file in @('01_schema.sql','02_seed.sql','03_ekler.sql','04_vucut_haritasi.sql','07_turkce_tablo_adlari.sql','08_fitness.sql')) {
         DockerCheck @('cp',(Join-Path $root "database/$file"),"${container}:/tmp/$file")
         DockerCheck @('exec',$container,'psql','-U','postgres','-d','studio_test','-v','ON_ERROR_STOP=1','-f',"/tmp/$file")
     }

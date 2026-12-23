@@ -52,7 +52,7 @@ try {
     }
     if (-not $ready) { throw 'Test PostgreSQL did not become ready' }
     DockerCheck @('exec',$container,'psql','-U','postgres','-d','studio_test','-v','ON_ERROR_STOP=1','-c','CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;')
-    foreach ($file in @('01_schema.sql','02_seed.sql','03_ekler.sql','04_vucut_haritasi.sql')) {
+    foreach ($file in @('01_schema.sql','02_seed.sql','03_ekler.sql','04_vucut_haritasi.sql','07_turkce_tablo_adlari.sql')) {
         DockerCheck @('cp',(Join-Path $root "database/$file"),"${container}:/tmp/$file")
         DockerCheck @('exec',$container,'psql','-U','postgres','-d','studio_test','-v','ON_ERROR_STOP=1','-f',"/tmp/$file")
     }
@@ -70,7 +70,7 @@ DO $$
 DECLARE role_name text;
 BEGIN
   FOREACH role_name IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
-    IF has_schema_privilege(role_name, 'studio', 'USAGE') OR has_table_privilege(role_name, 'studio.members', 'SELECT') THEN
+    IF has_schema_privilege(role_name, 'studio', 'USAGE') OR has_table_privilege(role_name, 'studio.uyeler', 'SELECT') THEN
       RAISE EXCEPTION 'Data API role has private access';
     END IF;
   END LOOP;
@@ -80,7 +80,7 @@ BEGIN
   IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='studio' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity) <> 11 THEN
     RAISE EXCEPTION 'RLS missing';
   END IF;
-  IF has_schema_privilege('studio_backend', 'studio', 'CREATE') OR has_table_privilege('studio_backend', 'studio.members', 'TRUNCATE') THEN
+  IF has_schema_privilege('studio_backend', 'studio', 'CREATE') OR has_table_privilege('studio_backend', 'studio.uyeler', 'TRUNCATE') THEN
     RAISE EXCEPTION 'Backend has excessive write privileges';
   END IF;
 END $$;

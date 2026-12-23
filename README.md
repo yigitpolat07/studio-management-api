@@ -38,6 +38,7 @@ React → Controller → Service → Repository → Supabase PostgreSQL
    4. `database/04_vucut_haritasi.sql` – Vücut Haritası tabloları
    5. `database/05_harita_ornek_veri.sql` – haritayı dolduran örnek kayıtlar (isteğe bağlı)
    6. `database/06_aciklamalar.sql` – tablo açıklamaları (isteğe bağlı)
+   7. `database/07_turkce_tablo_adlari.sql` – tablo adlarını Türkçe yapar (**zorunlu**, kod bu adları kullanır)
 
    Başlangıç projesinin ilk iki dosyasını daha önce çalıştırdıysanız `03`'ten devam edin.
    `03` çalıştıktan sonra `02` tekrar çalıştırılamaz (hata verir, veriyi bozmaz).
@@ -124,7 +125,7 @@ Storage__Provider=Postgres dotnet run --launch-profile http
 - Öneri puanı = (en yüksek bölge puanı − bölgenin puanı + 1) × dersin yoğunluğu. Hedef bölgede iki katıdır; ders için bölgeler toplanır.
 - Dikkat bölgesini yoğun (3) çalıştıran ders önerilmez, hafif veya orta olan uyarıyla gösterilir. Tıbbi tavsiye değildir.
 
-Tablolar: `body_regions`, `lesson_effects`, `member_regions` ve `session_members.attended` sütunu.
+Tablolar: `kas_bolgeleri`, `ders_etkileri`, `uye_bolgeleri` ve `oturum_katilimcilari.attended` sütunu.
 
 ## Kurallar ve kararlar
 
@@ -132,7 +133,7 @@ Tablolar: `body_regions`, `lesson_effects`, `member_regions` ve `session_members
 
 - **Silme kimlikle yapılır.** Aynı adlı iki üyeden yalnızca seçilen silinir.
 - **Bağlı kayıt varsa silme engellenir (409).** Oturumu olan salon ve eğitmen, kullanılan ders türü ve aidat kaydı olan üye silinemez. Kontrol serviste yapılır; veritabanındaki FOREIGN KEY ikinci güvencedir.
-- **Katılımcı kaydı ayrı tablodadır** (`session_members`). Silinince üye ve oturum korunur.
+- **Katılımcı kaydı ayrı tablodadır** (`oturum_katilimcilari`). Silinince üye ve oturum korunur.
 - **Tahsilat ödeme gününe göre hesaplanır.** Aidatın ait olduğu aya göre değil, `paid_date` alanına göre. Bekleyen aidat ayrı gösterilir ve bütün dönemleri kapsar.
 - **Rapor performansı:** üç toplam tek SQL sorgusunda `SUM ... FILTER` ile hesaplanır, `paid_date` sütununda index vardır.
 

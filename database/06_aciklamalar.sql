@@ -1,4 +1,4 @@
--- Tabloların ne tuttuğunu Supabase ekranında gösterir. Veriyi değiştirmez, tekrar çalıştırılabilir.
+-- Tabloların ne tuttuğunu Supabase ekranında gösterir. Veriyi değiştirmez. 07'den önce çalıştırın.
 COMMENT ON TABLE studio.rooms IS 'Salonlar';
 COMMENT ON TABLE studio.trainers IS 'Eğitmenler ve saatlik ücretleri';
 COMMENT ON TABLE studio.lesson_types IS 'Ders türleri (Reformer, Yoga...)';

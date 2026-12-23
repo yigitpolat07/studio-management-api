@@ -78,10 +78,12 @@ builder.Services.AddScoped<TrainerService>();
 builder.Services.AddScoped<MemberService>();
 builder.Services.AddScoped<MemberLessonService>();
 builder.Services.AddScoped<MembershipFeeService>();
+builder.Services.AddScoped<SessionMemberService>();
+builder.Services.AddScoped<ReportService>();
 
 var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy("React", policy =>
-    policy.WithOrigins(origins).WithMethods("GET", "POST", "PUT").WithHeaders("Content-Type")));
+    policy.WithOrigins(origins).WithMethods("GET", "POST", "PUT", "DELETE").WithHeaders("Content-Type")));
 
 var app = builder.Build();
 if (provider == "Postgres")
@@ -94,7 +96,7 @@ if (provider == "Postgres")
     }
     catch (Exception error) when (error is NpgsqlException or ArgumentException or TimeoutException)
     {
-        throw new InvalidOperationException("PostgreSQL bağlantısı/şeması doğrulanamadı. Bağlantıyı, backend rolü yetkilerini ve database/01_schema.sql kurulumunu kontrol edin. Bellek moduna geçilmedi.");
+        throw new InvalidOperationException("PostgreSQL bağlantısı/şeması doğrulanamadı. Bağlantıyı, backend rolü yetkilerini ve database/01_schema.sql ve 03_ekler.sql kurulumunu kontrol edin. Bellek moduna geçilmedi.");
     }
 }
 if (publicDemo)
